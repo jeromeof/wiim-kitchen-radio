@@ -1,0 +1,6 @@
+.arduino/
+.build/
+radio/logos.c
+radio/logos.h
+__pycache__/
+*.wav
