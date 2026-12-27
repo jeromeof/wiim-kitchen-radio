@@ -19,6 +19,7 @@ static std::mutex lock;
 static Playing now;
 static std::vector<Song> songs, incoming;
 static volatile bool ended = false;
+static uint32_t songStartedAt = 0;  // wall clock the current song started, shifted while paused
 
 static void ask(Kind kind, int value = 0) {
   Request r{kind, value};
@@ -101,7 +102,11 @@ Playing playerState() {
 }
 
 static void heard(Audio::msg_t m) {
-  if (m.e == Audio::evt_eof) ended = true;
+  if (m.e == Audio::evt_eof) {
+    ended = true;
+    Serial.println("player: end of file");  // not the message: it is the URL, with its token
+  } else if (m.e == Audio::evt_info && m.msg && (strstr(m.msg, "slow stream") || strstr(m.msg, "Stream lost")))
+    Serial.printf("audio: %s\n", m.msg);
   else if (m.e == Audio::evt_streamtitle && m.msg && *m.msg) {
     std::lock_guard<std::mutex> g(lock);
     if (now.station >= 0) now.detail = m.msg;
@@ -139,6 +144,7 @@ static void startSong(Audio &audio, int index) {
     now.seconds = 0;
     now.length = songs[index].seconds;
   }
+  songStartedAt = millis();
   start(audio, songs[index].url);
 }
 
@@ -307,6 +313,31 @@ static void task(void *) {
       if (at > 0) now.starting = false;
       // a converted stream does not know its own length; Plex told us
       now.length = now.index >= 0 && now.index < (int)songs.size() && songs[now.index].seconds ? songs[now.index].seconds : of;
+    }
+    {
+      // Plex transcodes can stop sending without the library's end-of-file event, which left the queue
+      // stuck on the last few seconds. If a song with a known length makes no progress and has run past
+      // its length (or sits at its end), move on.
+      static int lastSeconds = -1;
+      static uint32_t lastProgress = 0;
+      Playing w = playerState();
+      if (w.active && w.index >= 0 && w.count && w.paused) {
+        songStartedAt = millis() - (uint32_t)w.seconds * 1000;  // pausing does not count as time played
+        lastProgress = millis();
+      } else if (w.active && !w.paused && !w.starting && w.index >= 0 && w.count && w.length > 0) {
+        // still "running" at its end, so go by the clock and by whether any audio is left to play
+        if (w.seconds != lastSeconds || audio.inBufferFilled() > 1600) lastProgress = millis();
+        bool stalled = millis() - lastProgress > 4000;  // before the library reconnects
+        bool atEnd = w.seconds + 5 >= w.length || millis() - songStartedAt > (uint32_t)(w.length + 10) * 1000;
+        if (stalled && atEnd) {
+          Serial.println("player: track stalled at its end, moving on");
+          lastProgress = millis();
+          ended = true;
+        }
+      } else {
+        lastProgress = millis();
+      }
+      lastSeconds = w.seconds;
     }
     if (ended) {
       ended = false;
