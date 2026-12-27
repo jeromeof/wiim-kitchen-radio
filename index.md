@@ -77,7 +77,7 @@ saved key or Wi-Fi passwords.
   Tap the library name to change server or library.
 - **This speaker:** play on the radio itself, or send it to a WiiM or a network (DLNA) speaker.
 - **Album art** fills the screen after 10 seconds. Tap to get the controls back.
-- **Settings:** pull down from the top. Hide pages, set the album art timing, rotate the screen.
+- **Settings:** pull down from the top. Hide pages, set the album art timing and screen brightness, rotate the screen.
 - **Buttons:** BOOT turns the screen off and on. Hold PWR for 4 seconds to force a restart.
 
 The stations it starts with are mostly Irish, plus BBC, Radio Paradise and FIP.

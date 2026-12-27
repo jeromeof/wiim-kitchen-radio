@@ -14,6 +14,8 @@ static Preferences prefs;
 static lv_obj_t *panel, *shows[4], *times[4], *network, *restartLabel, *share, *qr, *address;
 static const char *const NAMES[4] = {"Radio", "WiiM", "Plex", "Talk"};
 static const int QUIETS[4] = {0, 10, 30, 60};
+static const int LIGHTS[4] = {10, 25, 55, 100};
+static lv_obj_t *lights[4];
 static lv_obj_t *sound, *qualities[2], *correction, *levels[3], *sweepLabel;
 static const char *const TONES[3] = {"Bass", "Mid", "Treble"};
 static const char *const TONE_KEYS[3] = {"bass", "mid", "treble"};
@@ -100,6 +102,8 @@ void settingsLoad() {
   options.quiet = prefs.getInt("quiet", 10);
   options.turn = prefs.getInt("turn", 0) & 3;
   options.high = prefs.getBool("high", false);
+  options.light = prefs.getInt("light", 55);
+  screenBrightness(options.light);
   options.correct = prefs.getBool("correct", true);
   options.bass = prefs.getInt("bass", 4);  // a little warmth
   options.mid = prefs.getInt("mid", 0);
@@ -115,6 +119,7 @@ static void paint() {
   for (int i = 0; i < 4; i++) {
     mark(shows[i], i < 3 ? options.page[i] : options.talk);
     mark(times[i], options.quiet == QUIETS[i]);
+    mark(lights[i], options.light == LIGHTS[i]);
   }
 }
 
@@ -197,36 +202,45 @@ void settingsBuild() {
   lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);  // nothing underneath is pressed
   lv_label_set_text(label(panel, &font_34, 0xFFFFFF, 16, 14, 300), "Settings");
   button(panel, 404, 10, 64, 52, LV_SYMBOL_CLOSE, &lv_font_montserrat_22, [](lv_event_t *) { show(panel, false); });
-  lv_label_set_text(label(panel, &font_16, ACCENT, 16, 82, 448), "Show on the home screen");
-  for (int i = 0; i < 4; i++) shows[i] = button(panel, 12 + i * 115, 106, 110, 60, NAMES[i], &lv_font_montserrat_22, toggled, i);
-  lv_label_set_text(label(panel, &font_16, ACCENT, 16, 190, 448), "Album art fills the screen after");
+  lv_label_set_text(label(panel, &font_16, ACCENT, 16, 76, 448), "Show on the home screen");
+  for (int i = 0; i < 4; i++) shows[i] = button(panel, 12 + i * 115, 98, 110, 52, NAMES[i], &lv_font_montserrat_22, toggled, i);
+  lv_label_set_text(label(panel, &font_16, ACCENT, 16, 160, 448), "Album art fills the screen after");
   const char *const names[4] = {"Never", "10 s", "30 s", "1 min"};
   for (int i = 0; i < 4; i++)
-    times[i] = button(panel, 12 + i * 115, 214, 110, 60, names[i], &lv_font_montserrat_22, [](lv_event_t *e) {
+    times[i] = button(panel, 12 + i * 115, 182, 110, 52, names[i], &lv_font_montserrat_22, [](lv_event_t *e) {
       options.quiet = QUIETS[number(e)];
       prefs.putInt("quiet", options.quiet);
       paint();
     }, i);
-  button(panel, 12, 292, 108, 60, "Sound", &lv_font_montserrat_20, [](lv_event_t *) {
+  lv_label_set_text(label(panel, &font_16, ACCENT, 16, 244, 448), "Screen brightness");
+  const char *const glows[4] = {"Low", "Medium", "High", "Full"};
+  for (int i = 0; i < 4; i++)
+    lights[i] = button(panel, 12 + i * 115, 266, 110, 52, glows[i], &lv_font_montserrat_22, [](lv_event_t *e) {
+      options.light = LIGHTS[number(e)];
+      prefs.putInt("light", options.light);
+      screenBrightness(options.light);
+      paint();
+    }, i);
+  button(panel, 12, 328, 108, 54, "Sound", &lv_font_montserrat_20, [](lv_event_t *) {
     soundPaint();
     show(sound, true);
   });
-  button(panel, 128, 292, 108, 60, "Screen\noff", &lv_font_montserrat_18, [](lv_event_t *) {
+  button(panel, 128, 328, 108, 54, "Screen\noff", &lv_font_montserrat_18, [](lv_event_t *) {
     show(panel, false);
     screenPower(false);
   });
-  button(panel, 244, 292, 108, 60, "Rotate", &lv_font_montserrat_20, [](lv_event_t *) {
+  button(panel, 244, 328, 108, 54, "Rotate", &lv_font_montserrat_20, [](lv_event_t *) {
     options.turn = (options.turn + 1) & 3;
     prefs.putInt("turn", options.turn);
     settingsApplyTurn();
   });
-  restartLabel = button(panel, 360, 292, 108, 60, "Restart", &lv_font_montserrat_20, [](lv_event_t *) {
+  restartLabel = button(panel, 360, 328, 108, 54, "Restart", &lv_font_montserrat_20, [](lv_event_t *) {
     if (String(lv_label_get_text(restartLabel)) == "Restart") return lv_label_set_text(restartLabel, "Tap again");
     ESP.restart();
   });
-  button(panel, 12, 360, 456, 60, "Edit stations & Wi-Fi on your phone", &lv_font_montserrat_20, sharePressed);
-  network = label(panel, &font_16, GREY, 16, 430, 448);
-  lv_label_set_text(label(panel, &font_16, GREY, 16, 454, 448), "Hold the PWR button for 4 seconds to force a restart.");
+  button(panel, 12, 390, 456, 46, "Edit stations & Wi-Fi on your phone", &lv_font_montserrat_20, sharePressed);
+  network = label(panel, &font_16, GREY, 16, 442, 448);
+  lv_label_set_text(label(panel, &font_16, GREY, 16, 462, 448), "Hold the PWR button for 4 seconds to force a restart.");
   buildShare();
   buildSound();
   buildHandle();

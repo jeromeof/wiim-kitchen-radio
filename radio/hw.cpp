@@ -18,9 +18,15 @@ Arduino_RGB_Display *gfx = new Arduino_RGB_Display(
 void amplifier(bool on) { expander->digitalWrite(EXP_AMP, on); }
 
 static bool lit = true;
+static int brightness = 100;
+static void backlight() { ledcWrite(PIN_BACKLIGHT, 255 - (lit ? brightness * 255 / 100 : 0)); }  // lit when low on this board
 void screenPower(bool on) {
   lit = on;
-  digitalWrite(PIN_BACKLIGHT, on ? LOW : HIGH);
+  backlight();
+}
+void screenBrightness(int percent) {
+  brightness = constrain(percent, 5, 100);
+  backlight();
 }
 bool screenOn() { return lit; }
 
@@ -57,8 +63,8 @@ void hwBegin() {
   // it goes first; the amplifier and touch lines are set up afterwards.
   if (!gfx->begin()) Serial.println("screen: failed");
   gfx->fillScreen(0);
-  pinMode(PIN_BACKLIGHT, OUTPUT);
-  digitalWrite(PIN_BACKLIGHT, LOW);  // lit when low on this board
+  ledcAttach(PIN_BACKLIGHT, 5000, 8);
+  backlight();
 
   expander->pinMode(EXP_AMP, OUTPUT);
   amplifier(false);

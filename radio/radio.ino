@@ -111,6 +111,7 @@ static void command(String line) {
     Serial.printf("INFO turn=%d\n", options.turn);
   }
   else if (line == "screen") screenPower(!screenOn());
+  else if (line.startsWith("bright ")) screenBrightness(line.substring(7).toInt());  // until restarted
   else if (line == "power") Serial.printf("INFO power 22=%02x 27=%02x boot=%d screen=%d\n", powerRegister(0x22), powerRegister(0x27),
                                           digitalRead(PIN_BOOT), screenOn());
   else if (line.startsWith("tap ")) {
